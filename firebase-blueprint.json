@@ -1,0 +1,90 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public profile information for a user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID"
+        },
+        "username": {
+          "type": "string",
+          "description": "Unique username for the public profile URL"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name on the profile"
+        },
+        "bio": {
+          "type": "string",
+          "description": "Short biography"
+        },
+        "avatarUrl": {
+          "type": "string",
+          "description": "URL to the user's avatar image"
+        },
+        "theme": {
+          "type": "string",
+          "description": "Selected theme for the profile"
+        }
+      },
+      "required": ["uid", "username"]
+    },
+    "Link": {
+      "title": "Link",
+      "description": "A link added by the user, which can also act as a short link.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique ID for the link"
+        },
+        "userId": {
+          "type": "string",
+          "description": "ID of the user who owns this link"
+        },
+        "title": {
+          "type": "string",
+          "description": "Title of the link"
+        },
+        "url": {
+          "type": "string",
+          "description": "Destination URL"
+        },
+        "shortCode": {
+          "type": "string",
+          "description": "Custom short code for the link (e.g., 'my-link')"
+        },
+        "order": {
+          "type": "number",
+          "description": "Order of the link in the profile"
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Whether the link is currently active/visible"
+        },
+        "clicks": {
+          "type": "number",
+          "description": "Number of times the link was clicked"
+        }
+      },
+      "required": ["id", "userId", "title", "url", "order", "isActive", "clicks"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "User profiles"
+    },
+    "/links/{linkId}": {
+      "schema": {
+        "$ref": "#/entities/Link"
+      },
+      "description": "Links created by users"
+    }
+  }
+}

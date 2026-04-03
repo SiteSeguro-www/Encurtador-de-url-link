@@ -1,0 +1,102 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.userId;
+    }
+    
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) || request.resource.data.uid == request.auth.uid;
+    }
+    
+    function userIdUnchanged() {
+      return !('userId' in request.resource.data) || request.resource.data.userId == request.auth.uid;
+    }
+    
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+    
+    function isValidUrl(url) {
+      return url is string && (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+    
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+    function isValidUserProfile(data) {
+      return data.uid is string &&
+             data.username is string && data.username.size() >= 3 && data.username.size() <= 30 &&
+             (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 50)) &&
+             (!('bio' in data) || (data.bio is string && data.bio.size() <= 160)) &&
+             (!('avatarUrl' in data) || (data.avatarUrl is string && (data.avatarUrl == "" || isValidUrl(data.avatarUrl)))) &&
+             (!('theme' in data) || (data.theme is string && data.theme.size() <= 20));
+    }
+    
+    function isValidLink(data) {
+      return data.id is string &&
+             data.userId is string &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 100 &&
+             data.url is string && isValidUrl(data.url) &&
+             (!('shortCode' in data) || (data.shortCode is string && data.shortCode.size() <= 50)) &&
+             data.order is number &&
+             data.isActive is bool &&
+             data.clicks is number && data.clicks >= 0;
+    }
+
+    function isValidClickIncrement() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['clicks']) &&
+             request.resource.data.clicks == resource.data.clicks + 1;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+    
+    match /users/{userId} {
+      // Anyone can read a user profile (for the public linktree page)
+      allow read: if true;
+      
+      allow create: if isOwner(userId) && 
+                       hasRequiredFields(['uid', 'username']) && 
+                       isValidUserProfile(request.resource.data) &&
+                       uidUnchanged();
+                       
+      allow update: if isOwner(userId) && 
+                       isValidUserProfile(request.resource.data) &&
+                       (!('uid' in request.resource.data) || request.resource.data.uid == resource.data.uid);
+                       
+      allow delete: if isOwner(userId);
+    }
+    
+    match /links/{linkId} {
+      // Anyone can read links (to display on the public profile and for redirecting short links)
+      allow read: if true;
+      
+      allow create: if isAuthenticated() && 
+                       request.resource.data.userId == request.auth.uid &&
+                       hasRequiredFields(['id', 'userId', 'title', 'url', 'order', 'isActive', 'clicks']) &&
+                       isValidLink(request.resource.data);
+                       
+      allow update: if (isDocOwner() && 
+                       isValidLink(request.resource.data) &&
+                       (!('userId' in request.resource.data) || request.resource.data.userId == resource.data.userId)) ||
+                       isValidClickIncrement();
+                       
+      allow delete: if isDocOwner();
+    }
+  }
+}
